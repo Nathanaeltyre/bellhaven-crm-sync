@@ -133,14 +133,14 @@ def _flabel(f):
     return FIELD.get(f, f)
 
 
-def compare(r: dict) -> dict | None:
+def compare(r: dict) -> dict:
     """Side-by-side rows. state: 'bad' (wrong, lit raspberry), 'ok' (matches), '' (context)."""
     e, k = r["evidence"], r["kind"]
     web = e.get("website") if isinstance(e.get("website"), dict) else None
     fc = e.get("field_changes", {})
     if k == "duplicate" and e.get("surviving_account"):
         L, R = e["duplicate_account"], e["surviving_account"]
-        return {"left": "This copy", "right": "The one that stays", "rows": [
+        return {"left": "This copy", "right": "The one that stays", "website_side": "", "rows": [
             ("Account", L["name"], R["name"], ""), ("Parent", short_parent(L["parent"]), short_parent(R["parent"]),
                                                     "bad" if L["parent"] != R["parent"] else "ok"),
             ("Address", L["address"], R["address"], "ok"), ("Status", L["status"], R["status"], ""),
@@ -150,7 +150,8 @@ def compare(r: dict) -> dict | None:
     crm = e.get("crm_account")
     if k in ("sold", "orphan") or (k == "duplicate" and e.get("current_owner_evidence")):
         cur = e.get("current_owner_evidence")
-        return {"left": "CRM today", "right": "Current owner's account" if cur else "Website", "rows": [
+        return {"left": "CRM today", "right": "Current owner's account" if cur else "Website",
+                "website_side": "" if cur else "right", "rows": [
             ("Account", crm["name"], cur["name"] if cur else "Not listed", "bad" if not cur else ""),
             ("Parent", short_parent(crm["parent"]), short_parent(cur["parent"]) if cur else "Unknown", "bad"),
             ("Address", crm["address"], cur["address"] if cur else "—", "ok" if cur else ""),
@@ -158,19 +159,20 @@ def compare(r: dict) -> dict | None:
              f"{money(cur['lifetime_revenue'])} · {money(cur['outstanding_ar'])}" if cur else "—", "")]}
     if k == "create":
         nm = (e.get("near_misses") or [None])[0]
-        return {"left": "Website", "right": "Closest CRM account (ruled out)" if nm else "CRM", "rows": [
+        return {"left": "Website", "right": "Closest CRM account (ruled out)" if nm else "CRM",
+                "website_side": "left", "rows": [
             ("Name", web["name"], nm["name"] if nm else "No account", "bad"),
             ("Parent", "Bellhaven", short_parent(nm["parent"]) if nm else "—", "bad" if nm else ""),
             ("Address", web["address"], nm["address"] if nm else "—", "bad" if nm else ""),
             ("Phone", web["phone"], nm["phone"] if nm else "—", "bad" if nm else ""),
             ("Care", ", ".join(web["care_offerings"]), nm["care_type"] if nm else "—", "")]}
     if not (web and crm):
-        return None
+        return {"left": "Website", "right": "CRM today", "website_side": "left", "rows": []}
 
     def st(*fields):
         return "bad" if any(f in fc for f in fields) else "ok"
     parent_bad = "Bellhaven" not in crm["parent"]
-    return {"left": "Bellhaven's website", "right": "CRM today", "rows": [
+    return {"left": "Bellhaven's website", "right": "CRM today", "website_side": "left", "rows": [
         ("Name", web["name"], crm["name"], st("name")),
         ("Parent", "Bellhaven", short_parent(crm["parent"]), "bad" if parent_bad else "ok"),
         ("Address", web["address"], crm["address"], st("billing_street", "billing_city", "billing_state", "billing_zip")),
