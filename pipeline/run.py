@@ -2,6 +2,7 @@
 
     python -m pipeline.run            # queue proposals
     python -m pipeline.run --dry-run  # print proposals, touch nothing
+    python -m pipeline.run --strict   # for cron: non-zero exit if the website came back incomplete
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from . import store
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--strict", action="store_true", help="exit 3 if the website came back incomplete (for cron)")
     args = ap.parse_args()
 
     locations = [l.to_dict() for l in scrape()]
@@ -53,6 +55,8 @@ def main():
     con = store.connect()
     stats = store.record_run(con, proposals, len(locations), len(accounts), dropped, site_claimed, data_complete)
     print(json.dumps({"locations": len(locations), "accounts": len(accounts), **stats}, indent=2))
+    if args.strict and not data_complete:
+        raise SystemExit(3)
 
 
 if __name__ == "__main__":

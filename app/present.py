@@ -7,6 +7,7 @@ Pure presentation: works on any stored proposal, never changes keys or actions.
 from __future__ import annotations
 
 from pipeline.matcher import PARENT_SUFFIX
+from pipeline.normalize import is_po_box
 
 
 def short_parent(name: str) -> str:
@@ -101,6 +102,14 @@ def explain(r: dict) -> dict:
         fix = "Match the CRM to Bellhaven's published details."
         if e.get("phone_basis"):
             checks.append(e["phone_basis"])
+        street = fc.get("billing_street")
+        if street and is_po_box(street["from"]):
+            call = ("The CRM holds a PO box in the billing address. That can be correct even though the building "
+                    "is elsewhere. Approve only if invoices should go to the street address.")
+            rule = "The website shows where the building is. It doesn't say where invoices go."
+            risk = "Nothing breaks. The CRM keeps the PO box, and the account still matches by phone and name."
+            return {"problems": problems, "fix": "Replace the PO box with the website's street address.",
+                    "checks": checks, "rule": rule, "risk": risk, "call": call}
         rule = "Names and addresses follow Bellhaven's website. Phone numbers change only when a second source agrees."
         risk = "Reps work from outdated details, and the next run has a harder time matching."
     return {"problems": problems, "fix": fix, "checks": checks, "rule": rule, "risk": risk}

@@ -38,6 +38,10 @@ def connect() -> sqlite3.Connection:
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    try:
+        con.execute("ALTER TABLE proposals ADD COLUMN reopened_at TEXT")
+    except sqlite3.OperationalError:
+        pass  # already there
     return con
 
 

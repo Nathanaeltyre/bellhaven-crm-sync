@@ -1,0 +1,5 @@
+# Daily at 3:17 AM, on the machine that runs the review app. One copy of data/state.db, nothing to sync.
+# The run only queues proposals; it never writes to the CRM. --strict exits non-zero if the website
+# came back incomplete, and cron then emails MAILTO.
+MAILTO=sales-ops@example.com
+17 3 * * *  cd /opt/bellhaven-sync && set -a && . ./.env && set +a && .venv/bin/python -m pipeline.run --strict >> logs/sync.log 2>&1 || echo "bellhaven-sync failed; see logs/sync.log"

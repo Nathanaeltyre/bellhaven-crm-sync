@@ -7,7 +7,8 @@ Views
   /sweep      One decision at a time, highest priority first. Keys: A approve, R reject, S skip
   /portfolio  The corrected CRM: Bellhaven -> facilities by state -> records merged into each
   /log        Decision log (D001...), exportable as markdown at /log.md
-  /dropped    Findings the pipeline judged not worth a reviewer's time, each with its reason
+  /dropped    Differences that don't need a decision, each with its reason
+Approved field changes can be undone from the Approved tab (restores the CRM, reopens the decision).
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ from flask import Flask, Response, abort, redirect, render_template_string, requ
 from pipeline import signals, store
 from app import present
 from app.templates import BASE, DROPPED, LOG, PORTFOLIO, QUEUE, SWEEP
-from pipeline.apply import apply_actions
+from pipeline.apply import _same, apply_actions
 from pipeline.config import API_TOKEN, DATA_DIR, ROOT, SITE_BASE
 from pipeline.crm import CRM
 
@@ -70,7 +71,7 @@ def ctx(**kw):
     sig = signals.compute(accts, locs, rows(), last)
     names = {a["account_id"]: a["name"] for a in accts}
     return dict(last=last, counts=counts, signals=sig, names=names, explain=present.explain,
-                compare=present.compare, steps=present.steps, short_parent=present.short_parent, title=present.title, outcome=present.outcome, basis=present.basis, KIND_LABEL=KIND_LABEL, TIER=TIER, FIELD_LABEL=FIELD_LABEL,
+                compare=present.compare, steps=present.steps, short_parent=present.short_parent, title=present.title, outcome=present.outcome, basis=present.basis, undoable=undoable, KIND_LABEL=KIND_LABEL, TIER=TIER, FIELD_LABEL=FIELD_LABEL,
                 crm=CRM_BROWSER, msg=request.args.get("msg"), err=request.args.get("err"), **kw)
 
 
@@ -161,6 +162,39 @@ def decide(key):
     con.commit()
     _cache.clear()
     return redirect(f"{back}{sep}msg=Approved. The change is in the CRM now.")
+
+
+def undoable(r) -> bool:
+    """Only plain field changes can be undone: every step recorded what it replaced."""
+    return r["status"] == "approved" and all(a["op"] == "patch" and a.get("expect") for a in r["actions"])
+
+
+@app.post("/undo/<path:key>")
+def undo(key):
+    """Put the CRM back exactly as it was before an approval, and return the decision to the queue."""
+    con = store.connect()
+    row = con.execute("SELECT * FROM proposals WHERE key=?", (key,)).fetchone()
+    if not row:
+        abort(404)
+    r = signals.loads([dict(row)])[0]
+    if not undoable(r):
+        return redirect(url_for("index", tab="approved", err="This one can't be undone automatically."))
+    crm, writes = CRM(), []
+    for a in r["actions"]:
+        cur = crm.get_account(a["account_id"])
+        if any(not _same(k, cur.get(k), v) for k, v in a["fields"].items()):
+            return redirect(url_for("index", tab="approved", err="The CRM changed after this approval; undo it by hand."))
+        before = dict(a["expect"])
+        if "note" in a["fields"]:  # the note we added was the last line; restore what was there
+            before["note"] = a["fields"]["note"].rpartition("\n")[0]
+        writes.append((a["account_id"], before))
+    for account_id, before in writes:
+        crm.patch_account(account_id, before)
+    con.execute("UPDATE proposals SET status='pending', decided_at=NULL, reviewer_note=NULL, result=NULL,"
+                " reopened_at=? WHERE key=?", (store.now(), key))
+    con.commit()
+    _cache.clear()
+    return redirect(url_for("index", msg="Undone. The CRM is back to what it was, and the decision is open again."))
 
 
 @app.post("/run")

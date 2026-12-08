@@ -221,9 +221,6 @@ def build_proposals(locations: list[dict], accounts: list[dict], contacts: list[
         if survivor["status"] != "Active":
             diff["status"] = (survivor["status"], "Active")
         needs_reparent = survivor["parent_id"] != BH
-        if survivor["billing_street"] != l["street"] and "billing_street" not in diff:
-            dropped.append({"target": sid, "slug": l["slug"], "finding": f"street formatted '{survivor['billing_street']}' vs website '{l['street']}'",
-                            "reason": "Same address after normalizing abbreviations; rewriting it adds review noise, no value."})
         if len(care_allowed) > 1 and survivor["care_type"] in care_allowed:
             dropped.append({"target": sid, "slug": l["slug"], "finding": f"website lists {', '.join(l['care_offerings'])}; CRM holds one care_type",
                             "reason": f"CRM care_type is single-value and '{survivor['care_type']}' is one of the offerings; nothing wrong to fix."})

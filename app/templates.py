@@ -75,6 +75,10 @@ main{padding:6px 24px 48px}
 .pill.ok{background:var(--mint-bg);color:var(--mint)}.pill.bad{background:var(--rasp-bg);color:var(--rasp)}
 .rec{display:inline-flex;align-items:center;gap:7px;font:700 12px "Work Sans";color:var(--on-yellow);background:var(--yellow);border-radius:20px;padding:4px 11px;white-space:nowrap}
 .rec small{font-weight:600;opacity:.7}
+.rec.call{background:var(--amber-bg);color:var(--amber);border:1px solid rgba(242,166,90,.4)}
+.callbox{background:var(--amber-bg);border:1px solid rgba(242,166,90,.35);border-radius:10px;padding:10px 13px}.callbox .lbl{color:var(--amber)}.callbox p{margin:0;text-wrap:balance}
+.approve.plain{background:var(--s3);color:var(--ink);border:1px solid var(--line2)}.approve.plain:hover{box-shadow:none;border-color:var(--mute)}
+.undo{font:600 12px "Work Sans";background:transparent;color:var(--mute);border:1px solid var(--line2);border-radius:8px;padding:6px 11px;cursor:pointer;margin-left:10px}.undo:hover{color:var(--ink);border-color:var(--mute)}
 .cbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
 .decide{padding:16px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
 .lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:5px}
@@ -161,13 +165,15 @@ table.plain{width:100%;border-collapse:collapse;font-size:13.5px}.plain td,.plai
 <article class="card {{'decided' if r.status not in ('pending','failed')}}" id="{{r.key}}">
  <div class="chead"><span class="pill {{'p1' if r.priority==1}}">Priority {{r.priority}}</span><span class="pill {{'money' if r.kind in ('chow','sold') else ''}}">{{KIND_LABEL.get(r.kind,r.kind)}}</span>
   <h3>{{title(r)}}</h3>
-  {% if r.status in ('pending','failed') %}<span class="rec">Recommended: Approve <small>· {{ basis(r) }}</small></span>
-  {% else %}<span class="pill {{'ok' if r.status=='approved' else 'bad'}}">{{r.status|capitalize}}</span>{% endif %}</div>
+  {% if r.status in ('pending','failed') and x.call %}<span class="rec call">Your call <small>· {{ basis(r) }}</small></span>
+  {% elif r.status in ('pending','failed') %}<span class="rec">Recommended: Approve <small>· {{ basis(r) }}</small></span>
+  {% else %}<span class="pill {{'ok' if r.status=='approved' else ('bad' if r.status=='rejected' else '')}}">{{ 'No longer needed' if r.status=='superseded' else r.status|capitalize }}</span>{% endif %}</div>
  <div class="cbody">
   <div class="decide">
-   <div class="wrong"><div class="lbl">What's wrong</div>{% for lbl, d in x.problems %}<div class="prob"><span class="x">✕</span><b>{{lbl}}</b><span>{{d}}</span></div>{% endfor %}</div>
-   <div class="fix"><div class="lbl">The fix</div><p>{{x.fix}}</p></div>
-   <div class="why"><div class="lbl">Why this fix</div><ul>{% for ck in x.checks %}<li><span class="ck">✓</span><span>{{ck}}</span></li>{% endfor %}</ul>
+   <div class="wrong"><div class="lbl">{{ 'What differs' if x.call else "What's wrong" }}</div>{% for lbl, d in x.problems %}<div class="prob"><span class="x">✕</span><b>{{lbl}}</b><span>{{d}}</span></div>{% endfor %}</div>
+   <div class="fix"><div class="lbl">{{ 'The proposed change' if x.call else 'The fix' }}</div><p>{{x.fix}}</p></div>
+   {% if x.call %}<div class="callbox"><div class="lbl">Before you approve</div><p>{{x.call}}</p></div>{% endif %}
+   <div class="why"><div class="lbl">{{ 'What we know' if x.call else 'Why this fix' }}</div><ul>{% for ck in x.checks %}<li><span class="ck">✓</span><span>{{ck}}</span></li>{% endfor %}</ul>
     <div class="rule">{{x.rule}}</div></div>
    <div class="risk"><b>If you reject</b><span>{{x.risk}}</span></div>
   </div>
@@ -188,16 +194,19 @@ table.plain{width:100%;border-collapse:collapse;font-size:13.5px}.plain td,.plai
   {% if r.status in ('pending','failed') %}
   <form method="post" action="/decide/{{r.key}}" class="act"><input type="hidden" name="back" value="{{back}}">
    <input name="note" placeholder="Note for the decision log (optional)">
-   <div class="row"><button class="approve" name="decision" value="approve">Approve recommended fix</button>
+   <div class="row"><button class="approve {{'plain' if x.call}}" name="decision" value="approve">{{ 'Approve' if x.call else 'Approve recommended fix' }}</button>
    <button class="reject" name="decision" value="reject">Reject</button></div>
-   {% if r.result and r.result.error %}<div class="err">{{r.result.error}}</div>{% endif %}</form>
-  {% else %}<div class="decidedline">{{r.status|capitalize}} {{r.decided_at[:16].replace('T',' ')}} UTC{% if r.reviewer_note %} · “{{r.reviewer_note}}”{% endif %}</div>{% endif %}
+   {% if r.result and r.result.error %}<div class="err">{{r.result.error}}</div>{% endif %}
+   {% if r.reopened_at %}<div class="decidedline">Reopened {{r.reopened_at[:10]}}: an earlier approval was undone.</div>{% endif %}</form>
+  {% elif not r.decided_at %}<div class="decidedline">No longer needed: the latest run doesn't propose this.</div>
+  {% else %}<div class="decidedline">{{r.status|capitalize}} {{r.decided_at[:16].replace('T',' ')}} UTC{% if r.reviewer_note %} · “{{r.reviewer_note}}”{% endif %}
+   {% if undoable(r) %}<form method="post" action="/undo/{{r.key}}" style="display:inline"><button class="undo">Undo and reopen</button></form>{% endif %}</div>{% endif %}
  </div>
 </article>{% endmacro %}
 <main>{% if msg %}<div class="flash">{{msg}}</div>{% endif %}{% if err %}<div class="flash err">{{err}}</div>{% endif %}
 {BODY}</main></body></html>"""
 
-QUEUE = r"""<div class="tabs">{% for t,l in [('pending','Pending'),('approved','Approved'),('rejected','Rejected'),('failed','Failed'),('superseded','Superseded'),('all','All')] %}
+QUEUE = r"""<div class="tabs">{% for t,l in [('pending','Pending'),('approved','Approved'),('rejected','Rejected'),('failed','Failed'),('superseded','No longer needed'),('all','All')] %}
 <a href="/?tab={{t}}" class="{{'on' if tab==t}}">{{l}}{% if t!='all' %} · {{counts.get(t,0)}}{% endif %}</a>{% endfor %}</div>
 {% if not groups %}<div class="panel" style="padding:18px">{% if tab=='pending' %}Queue clear. Every proposal has a decision. <a href="/portfolio">See the corrected portfolio →</a>{% else %}Nothing here.{% endif %}</div>{% endif %}
 {% for tier, items in groups|dictsort %}<div class="tier"><span class="badge">{{TIER[tier][0]}}</span><h2>{{TIER[tier][1]}}</h2><span>{{TIER[tier][2]}} · {{items|length}}</span></div>
@@ -233,7 +242,7 @@ PORTFOLIO = r"""<div class="parent"><div><h2>{{p.parent.name|replace(' (Parent A
 
 LOG = r"""<div class="tier"><span class="badge">{{items|length}}</span><h2>Decision log</h2><span>Every approve and reject, oldest first. <a href="/log.md">Export markdown</a></span></div>
 <div class="panel">{% for r in items %}<div class="logrow"><span class="d">{{r.d}}</span><span class="pill {{'ok' if r.status=='approved' else 'bad'}}">{{r.status|capitalize}}</span>
-<span class="t">{{title(r)}}{% if r.reviewer_note %}<small>“{{r.reviewer_note}}”</small>{% endif %}</span><span class="w">{{r.decided_at[5:16].replace('T',' ')}} UTC</span></div>
+<span class="t">{{title(r)}}{% if r.reopened_at %} (reopened, then decided again){% endif %}{% if r.reviewer_note %}<small>“{{r.reviewer_note}}”</small>{% endif %}</span><span class="w">{{r.decided_at[5:16].replace('T',' ')}} UTC</span></div>
 {% else %}<div style="padding:12px 0">No decisions yet.</div>{% endfor %}</div>"""
 
 DROPPED = r"""<div class="tier"><span class="badge">{{items|length}}</span><h2>Skipped findings</h2><span>Differences that don't need a decision, each with the reason, so anyone can check the call.</span></div>
