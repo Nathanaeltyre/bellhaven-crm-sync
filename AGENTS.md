@@ -42,6 +42,14 @@ A daily run scrapes Bellhaven Senior Living's website, matches its facilities to
    - **On the owner's machine:** leave the files changed and uncommitted.
 6. End with three lines: what changed, the test result, and what the owner will see in the app after restarting it and clicking Run pipeline.
 
+## Local review app on the owner's Mac
+
+- The checkout is `~/bellhaven-crm-sync`. To update it, run `cd ~/bellhaven-crm-sync && git switch main && git pull --ff-only origin main`.
+- Use the checkout's `.venv` to run the app. If Flask is missing, run `cd ~/bellhaven-crm-sync && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`.
+- Stop the previous app with Control+C in its Terminal window. With `CRM_API_TOKEN` set for the app process, run `cd ~/bellhaven-crm-sync && .venv/bin/python -m app.review` and refresh `http://127.0.0.1:5050`.
+- If the page shows an internal server error, check the Terminal traceback. `RuntimeError: Set CRM_API_TOKEN` means Flask started but the process is missing the sandbox token. Set the token locally before restarting. On macOS zsh, `read -rs 'CRM_API_TOKEN?CRM API token: ' && export CRM_API_TOKEN` accepts it without displaying it.
+- Give the owner a complete, pasteable Terminal command from `~/bellhaven-crm-sync`. Keep credential values out of project files.
+
 ## Conventions
 
 - Text a reviewer reads is plain language: "still unpaid", not "AR"; "change of ownership", not "CHOW". No jargon, no brand terms.
