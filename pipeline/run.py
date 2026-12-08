@@ -38,9 +38,6 @@ def main():
     crm = CRM()
     accounts, contacts = crm.accounts(), crm.contacts()
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "locations.json").write_text(json.dumps(locations, indent=2))
-
     proposals, matches, dropped = build_proposals(locations, accounts, contacts, about_text=about,
                                                   allow_orphans=data_complete)
     if args.dry_run:
@@ -52,6 +49,8 @@ def main():
               f"{len(proposals)} proposals, {len(dropped)} dropped")
         return
 
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "locations.json").write_text(json.dumps(locations, indent=2))
     con = store.connect()
     stats = store.record_run(con, proposals, len(locations), len(accounts), dropped, site_claimed, data_complete)
     print(json.dumps({"locations": len(locations), "accounts": len(accounts), **stats}, indent=2))
