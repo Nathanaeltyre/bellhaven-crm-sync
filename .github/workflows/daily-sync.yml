@@ -17,6 +17,8 @@ permissions:
 
 jobs:
   sync:
+    # Off until switched on: set repo variable SYNC_ENABLED=true and secret CRM_API_TOKEN.
+    if: ${{ vars.SYNC_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

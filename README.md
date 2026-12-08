@@ -19,7 +19,7 @@ python -m app.review                   # http://127.0.0.1:5050
 python -m pytest -q                    # matching rules, billing SOP, idempotency
 ```
 
-Schedule: `.github/workflows/daily-sync.yml` runs at 3:17 AM PT, runs the tests, queues proposals, and commits `data/state.db` back so decisions carry from run to run. Plain cron equivalent:
+Schedule: `.github/workflows/daily-sync.yml` (switch on with repo variable `SYNC_ENABLED=true` + secret `CRM_API_TOKEN`) runs at 3:17 AM PT, runs the tests, queues proposals, and commits `data/state.db` back so decisions carry from run to run. Plain cron equivalent:
 
 ```cron
 17 3 * * *  cd /opt/bellhaven-sync && CRM_API_TOKEN=... python -m pipeline.run >> logs/sync.log 2>&1
