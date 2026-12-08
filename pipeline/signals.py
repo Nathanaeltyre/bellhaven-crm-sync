@@ -1,8 +1,8 @@
 """Portfolio signals and the corrected-CRM hierarchy, computed from live CRM state.
 
-Signal order follows one rule: healthy roots first (is every facility attached to the right
-parent?), money second (billing exposure on ownership changes), then everything else.
-Seven signals maximum, so the top of the screen answers "is the portfolio healthy?" at a glance.
+Order of importance: first, is every facility linked to the company that actually owns it?
+Second, how much unpaid balance sits on accounts that are changing owner? Then everything else.
+Seven numbers at most, so the top of the screen answers "is this data right?" at a glance.
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ def compute(accounts: list[dict], locations: list[dict], proposals: list[dict], 
 
     ar_risk = sum(p["evidence"].get("crm_account", {}).get("outstanding_ar", 0) for p in pend("chow", "sold"))
     ar_safe = sum(a["outstanding_ar"] for a in accounts if a["chow_current_account"])
-    dupes, strays = pend("duplicate"), pend("orphan", "sold")
-    drift = [p for p in pending if p["priority"] in (3, 4)]
+    dupes, unlisted = pend("duplicate"), pend("orphan", "sold")
+    outdated = [p for p in pending if p["priority"] in (3, 4)]
 
     def state(ok, warn=False):
         return "healthy" if ok else ("money" if warn else "error")
@@ -43,28 +43,28 @@ def compute(accounts: list[dict], locations: list[dict], proposals: list[dict], 
     scraped = (last_run or {}).get("locations")
     complete = bool((last_run or {}).get("data_complete", 1))
     return [
-        {"key": "roots", "label": "Healthy roots", "value": f"{rooted}/{len(locations)}",
-         "detail": "website communities linked to Bellhaven, active", "state": state(rooted == len(locations)),
+        {"key": "owner", "label": "Correct owner", "value": f"{rooted}/{len(locations)}",
+         "detail": "listed facilities linked to Bellhaven", "state": state(rooted == len(locations)),
          "pct": round(100 * rooted / n)},
-        {"key": "money", "label": "Money", "value": f"${ar_risk:,}" if ar_risk else f"${ar_safe:,}",
-         "detail": "AR on ownership changes awaiting CHOW" if ar_risk else "AR preserved through CHOW links",
+        {"key": "money", "label": "Billing at risk" if ar_risk else "Billing protected", "value": f"${ar_risk:,}" if ar_risk else f"${ar_safe:,}",
+         "detail": "unpaid balance on owner changes" if ar_risk else "unpaid balance kept on old accounts",
          "state": "money" if ar_risk else "healthy"},
-        {"key": "coverage", "label": "Coverage", "value": f"{covered}/{len(locations)}",
-         "detail": "communities with a CRM account", "state": state(covered == len(locations))},
-        {"key": "dupes", "label": "Duplicates", "value": str(len(dupes)), "detail": "active copies to fold",
+        {"key": "coverage", "label": "In the CRM", "value": f"{covered}/{len(locations)}",
+         "detail": "listed facilities with an account", "state": state(covered == len(locations))},
+        {"key": "dupes", "label": "Duplicates", "value": str(len(dupes)), "detail": "extra copies to merge",
          "state": state(not dupes)},
-        {"key": "strays", "label": "Strays", "value": str(len(strays)), "detail": "Bellhaven links not on the site",
-         "state": state(not strays)},
-        {"key": "drift", "label": "Identity drift", "value": str(len(drift)), "detail": "stale names, addresses, phones",
-         "state": state(not drift, warn=True)},
-        {"key": "data", "label": "Data arrived", "value": f"{scraped}/{claimed}" if claimed else str(scraped or "-"),
-         "detail": "scraped vs the site's own count" + ("" if complete else " - removals paused"),
+        {"key": "unlisted", "label": "No longer listed", "value": str(len(unlisted)), "detail": "Bellhaven accounts not on its site",
+         "state": state(not unlisted)},
+        {"key": "outdated", "label": "Outdated details", "value": str(len(outdated)), "detail": "names, addresses or phone numbers",
+         "state": state(not outdated, warn=True)},
+        {"key": "data", "label": "Website check", "value": f"{scraped}/{claimed}" if claimed else str(scraped or "-"),
+         "detail": "found vs. the site's own count" + ("" if complete else "; removals paused"),
          "state": state(complete)},
     ]
 
 
 def portfolio(accounts: list[dict], proposals: list[dict]) -> dict:
-    """The corrected CRM as a hierarchy: parent -> facilities (by state) -> folded history."""
+    """The corrected CRM as a hierarchy: parent -> facilities (by state) -> records merged into each."""
     by_id = {a["account_id"]: a for a in accounts}
     bh = _bh(accounts)
     BH = bh["account_id"]
@@ -78,32 +78,33 @@ def portfolio(accounts: list[dict], proposals: list[dict]) -> dict:
                     pending_targets.setdefault(a["account_id"], []).append(p)
         if p["status"] == "approved" and p["kind"] == "reparent":
             frm = p["evidence"]["crm_account"]["parent"].replace(f" {PARENT_SUFFIX}", "")
-            lineage.setdefault(p["target"], []).append(f"from {frm}")
+            lineage.setdefault(p["target"], []).append(
+                "Linked to Bellhaven (had no parent)" if frm in ("(none)", "") else f"Moved from {frm}")
         if p["status"] == "approved" and p["kind"] == "create" and p.get("result"):
             for r in p["result"]:
                 if r.get("account_id"):
-                    lineage.setdefault(r["account_id"], []).append("new account")
+                    lineage.setdefault(r["account_id"], []).append("New account")
 
-    folded: dict[str, list[dict]] = {}
+    merged: dict[str, list[dict]] = {}
     for a in accounts:
         if a["duplicate_of_account"]:
-            folded.setdefault(a["duplicate_of_account"], []).append({**a, "why": "duplicate"})
+            merged.setdefault(a["duplicate_of_account"], []).append({**a, "why": "duplicate"})
         if a["chow_current_account"]:
-            folded.setdefault(a["chow_current_account"], []).append({**a, "why": "CHOW predecessor"})
+            merged.setdefault(a["chow_current_account"], []).append({**a, "why": "previous owner's account"})
 
     facilities = []
     for a in accounts:
         if a["parent_id"] != BH or a["duplicate_of_account"] or a["chow_current_account"]:
             continue
         tags = list(lineage.get(a["account_id"], []))
-        for old in folded.get(a["account_id"], []):
-            if old["why"] == "CHOW predecessor":
-                tags.append(f"CHOW from {old['parent_name'].replace(' ' + PARENT_SUFFIX, '') or 'no parent'}")
+        for old in merged.get(a["account_id"], []):
+            if old["why"] == "previous owner's account":
+                tags.append(f"Ownership change from {old['parent_name'].replace(' ' + PARENT_SUFFIX, '') or 'no parent'}")
         health = ("pending" if a["account_id"] in pending_targets
                   else "error" if a["status"] != "Active" else "healthy")
         facilities.append({**a, "tags": tags, "health": health,
-                           "pending": [p["title"] for p in pending_targets.get(a["account_id"], [])],
-                           "history": folded.get(a["account_id"], [])})
+                           "pending": pending_targets.get(a["account_id"], []),
+                           "history": merged.get(a["account_id"], [])})
     by_state: dict[str, list[dict]] = {}
     for f in sorted(facilities, key=lambda f: (f["billing_state"], f["billing_city"])):
         by_state.setdefault(f["billing_state"] or "-", []).append(f)
@@ -114,7 +115,7 @@ def portfolio(accounts: list[dict], proposals: list[dict]) -> dict:
         cur = by_id.get(a["chow_current_account"]) or by_id.get(a["duplicate_of_account"])
         if a["parent_id"] == BH and cur and cur["parent_id"] != BH:
             departed.append({**a, "now": cur})
-        elif "#stray" in (a["note"] or "") and a["parent_id"] != BH:
+        elif ("#stray" in (a["note"] or "") or "#not-listed" in (a["note"] or "")) and a["parent_id"] != BH:
             departed.append({**a, "now": None})
     return {"parent": bh, "by_state": by_state, "count": len(facilities),
             "ar": sum(f["outstanding_ar"] for f in facilities),

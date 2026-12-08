@@ -98,7 +98,7 @@ def test_partial_scrape_never_proposes_removals():
     assert any("short" in d["reason"] for d in dropped)
 
 
-def test_roots_and_money_come_first(result):
+def test_wrong_owner_comes_first(result):
     _, props, _ = result
     first = sorted(props, key=lambda p: p.priority)[0]
     assert first.priority == 1 and first.kind in ("chow", "sold", "reparent", "create")

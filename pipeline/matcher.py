@@ -9,7 +9,7 @@ Operation shapes (executed by pipeline.apply):
   {"op": "patch",  "account_id": ID, "fields": {"chow_current_account": "$new"}}
   {"op": "patch_contact", "contact_id": ID, "fields": {"account_id": ID}}
 "expect" holds the before-values we diffed against; apply refuses to write if
-the CRM has drifted since the proposal was made.
+the CRM has changed since the proposal was made.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ class Proposal:
     actions: list[dict]
     location_slug: str = ""
     confidence: str = "high"
-    priority: int = 3          # 1 = roots + money ... 4 = contact details
+    priority: int = 3          # 1 = wrong/missing owner ... 4 = phone numbers
     impact: str = ""           # one line: why this matters to sales/billing
     key: str = field(default="")
 
@@ -351,7 +351,7 @@ def build_proposals(locations: list[dict], accounts: list[dict], contacts: list[
             fields = {"status": "Needs Review",
                       "note": _note(a["note"], "Not on the Bellhaven website as of this date; current owner unknown. "
                                     + ("Parent kept because of open AR." if billing_lock
-                                       else "Removed Bellhaven parent link; was Bellhaven Senior Living."), today, tag="stray")}
+                                       else "Removed Bellhaven parent link; was Bellhaven Senior Living."), today, tag="not-listed")}
             if not billing_lock:
                 fields["parent_id"] = ""
             proposals.append(Proposal(
@@ -370,25 +370,25 @@ def build_proposals(locations: list[dict], accounts: list[dict], contacts: list[
 
 
 def _prioritize(proposals: list[Proposal], BH: str) -> None:
-    """Healthy roots first, money second, then everything else (the Feder signal order)."""
+    """Wrong or missing owner first (with unpaid balances at the top), then duplicates and departures, then details."""
     for p in proposals:
         ev = p.evidence
         if p.kind in ("chow", "sold"):
             a = ev.get("crm_account", {})
-            p.priority, p.impact = 1, (f"Roots + money: wrong owner on an account with "
-                                       f"${a.get('outstanding_ar', 0):,} open AR. Sales and billing both route by this link.")
+            p.priority, p.impact = 1, (f"Wrong owner on an account with ${a.get('outstanding_ar', 0):,} unpaid. "
+                                       "Sales and billing both depend on this link.")
         elif p.kind in ("reparent", "create"):
-            p.priority, p.impact = 1, "Roots: facility isn't linked to its real parent, so outreach skips Bellhaven corporate."
+            p.priority, p.impact = 1, "Not linked to the company that owns it, so outreach skips Bellhaven's corporate office."
         elif p.kind == "duplicate":
-            p.priority, p.impact = 2, "Split records: activity and contacts land on a copy reps can't see from the parent."
+            p.priority, p.impact = 2, "Two records for one facility: activity and contacts end up split between them."
         elif p.kind == "orphan":
-            p.priority, p.impact = 2, "Stray: Bellhaven link with no evidence it's still theirs; reps would route through the wrong corporate office."
+            p.priority, p.impact = 2, "Linked to Bellhaven with no sign Bellhaven still runs it; reps would contact the wrong corporate office."
         else:
             changed = set(ev.get("field_changes", {}))
             if changed & {"name", "billing_street", "billing_city", "billing_state", "billing_zip", "care_type", "status"}:
-                p.priority, p.impact = 3, "Identity: stale name/address makes the account hard to find and match next time."
+                p.priority, p.impact = 3, "Outdated name or address makes the account hard to find and to match next time."
             else:
-                p.priority, p.impact = 4, "Contact detail: stale phone number on a correctly linked account."
+                p.priority, p.impact = 4, "Outdated phone number on a correctly linked account."
 
 
 def _why_not(s: dict) -> str:

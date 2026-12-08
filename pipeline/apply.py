@@ -16,7 +16,7 @@ def _same(field: str, current, expected) -> bool:
 
 
 def apply_actions(crm: CRM, actions: list[dict]) -> list[dict]:
-    """Run ops in order. Refuses to write if the CRM drifted from what the reviewer saw."""
+    """Run ops in order. Refuses to write if the CRM changed after the reviewer looked."""
     # Pre-flight every precondition before the first write, so a stale proposal changes nothing.
     for a in actions:
         if a["op"] == "patch" and a.get("expect"):

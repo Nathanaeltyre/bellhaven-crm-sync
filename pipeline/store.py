@@ -54,7 +54,7 @@ def record_run(con, proposals, n_locations, n_accounts, dropped=(), site_claimed
     new = skipped = 0
     for p in proposals:
         if p.key in existing:
-            if existing[p.key] == "superseded":  # came back after drifting away: re-open it
+            if existing[p.key] == "superseded":  # needed again after going away: re-open it
                 con.execute("UPDATE proposals SET status='pending', run_id=? WHERE key=?", (run_id, p.key))
                 new += 1
             else:
