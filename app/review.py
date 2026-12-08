@@ -67,10 +67,11 @@ def ctx(**kw):
     counts["dropped"] = con.execute("SELECT COUNT(*) FROM dropped WHERE run_id=?",
                                     (last["run_id"] if last else 0,)).fetchone()[0]
     locs = json.loads((DATA_DIR / "locations.json").read_text()) if (DATA_DIR / "locations.json").exists() else []
+    administrators = {loc["slug"]: loc.get("administrator") for loc in locs}
     accts = crm_accounts()
     sig = signals.compute(accts, locs, rows(), last)
     names = {a["account_id"]: a["name"] for a in accts}
-    return dict(last=last, counts=counts, signals=sig, names=names, explain=present.explain,
+    return dict(last=last, counts=counts, signals=sig, names=names, administrators=administrators, explain=present.explain,
                 compare=present.compare, steps=present.steps, short_parent=present.short_parent, title=present.title, outcome=present.outcome, basis=present.basis, undoable=undoable, KIND_LABEL=KIND_LABEL, TIER=TIER, FIELD_LABEL=FIELD_LABEL,
                 crm=CRM_BROWSER, msg=request.args.get("msg"), err=request.args.get("err"), **kw)
 

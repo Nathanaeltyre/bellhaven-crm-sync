@@ -178,8 +178,15 @@ table.plain{width:100%;border-collapse:collapse;font-size:13.5px}.plain td,.plai
    <div class="risk"><b>If you reject</b><span>{{x.risk}}</span></div>
   </div>
   <div class="evidence">
-   {% if c %}<table class="cmp"><tr><th></th><th>{{c.left}}</th><th>{{c.right}}</th></tr>
-    {% for k, L, R, st in c.rows %}<tr class="{{st}}"><td class="k">{{k}}</td><td class="lft">{{L}}</td><td class="r">{{R}}</td></tr>{% endfor %}</table>{% endif %}
+   {% set administrator = e.website.administrator if e.website is mapping and e.website.administrator is defined else administrators.get(r.location_slug) %}
+   <table class="cmp"><tr><th></th><th>{{c.left}}</th><th>{{c.right}}</th></tr>
+    {% for k, L, R, st in c.rows %}<tr class="{{st}}"><td class="k">{{k}}</td><td class="lft">{{L}}</td><td class="r">{{R}}</td></tr>{% endfor %}
+    <tr><td class="k">Administrator</td>
+     {% if c.website_side == 'left' %}<td class="lft">{{administrator or '—'}}</td><td class="r">—</td>
+     {% elif c.website_side == 'right' %}<td class="lft">—</td><td class="r">{{administrator or '—'}}</td>
+     {% else %}<td colspan="2">{{ (administrator ~ ' (website)') if administrator else '—' }}</td>{% endif %}
+    </tr>
+   </table>
    {% if e.billing_check %}<div class="sop"><div class="lbl">Billing rule check</div>
     <div><small>Billed to date</small><b>${{'{:,}'.format(e.billing_check.lifetime_revenue)}}</b></div>
     <div><small>Still unpaid</small><b>${{'{:,}'.format(e.billing_check.outstanding_ar)}}</b></div><div></div>

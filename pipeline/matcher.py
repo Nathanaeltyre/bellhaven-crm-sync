@@ -75,6 +75,7 @@ def _loc_view(l: dict) -> dict:
     return {
         "name": l["name"], "address": f"{l['street']}, {l['city']}, {l['state']} {l['zip']}",
         "phone": l["phone"], "care_offerings": l["care_offerings"], "url": l["url"],
+        "administrator": l.get("administrator", ""),
         "found_on": l["found_on"],
     }
 
