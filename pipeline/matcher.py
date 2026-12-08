@@ -195,8 +195,27 @@ def build_proposals(locations: list[dict], accounts: list[dict], contacts: list[
             diff["billing_state"] = (survivor["billing_state"], l["state"])
         if survivor["billing_zip"][:5] != l["zip"][:5]:
             diff["billing_zip"] = (survivor["billing_zip"], l["zip"])
+        # Phone numbers need two sources. A facility website usually lists a main or marketing line,
+        # while a rep may have saved a direct line, so the website alone can't say which is better.
+        # Change it only when the CRM has none, or when one of the account's own contacts has the
+        # website's number. Every other difference is logged for someone to verify.
         if digits(survivor["phone"]) != digits(l["phone"]):
-            diff["phone"] = (survivor["phone"], l["phone"])
+            contact_phones = {digits(c.get("phone")): c for c in contacts_by_acct.get(sid, []) if c.get("phone")}
+            backer = contact_phones.get(digits(l["phone"]))
+            if not digits(survivor["phone"]):
+                diff["phone"] = (survivor["phone"], l["phone"])
+                phone_basis = "The CRM has no phone number; the website's fills the gap."
+            elif backer:
+                diff["phone"] = (survivor["phone"], l["phone"])
+                phone_basis = f"The website number matches {backer['name']} ({backer['title']}), a contact on this account."
+            else:
+                phone_basis = None
+                dropped.append({"target": sid, "slug": l["slug"],
+                                "finding": f"Phone to verify: CRM has {survivor['phone']}, website lists {l['phone']}",
+                                "reason": "One source isn't enough to replace a number a rep may have saved. Website lines are "
+                                          "often main or marketing lines. Confirm with a call, a contact record or a licensing registry."})
+        else:
+            phone_basis = None
         if care_allowed and survivor["care_type"] not in care_allowed:
             diff["care_type"] = (survivor["care_type"], care_allowed[0])
         if survivor["status"] != "Active":
@@ -214,6 +233,7 @@ def build_proposals(locations: list[dict], accounts: list[dict], contacts: list[
             "crm_account": _acct_view(survivor, ncontacts(sid)),
             "match_signals": match_reasons(ss),
             "field_changes": {k: {"from": v[0], "to": v[1]} for k, v in diff.items()},
+            "phone_basis": phone_basis if "phone" in diff else None,
             "other_accounts_at_this_facility": [_acct_view(a, ncontacts(a["account_id"])) for a, _ in hits[1:]],
         }
 
@@ -388,7 +408,7 @@ def _prioritize(proposals: list[Proposal], BH: str) -> None:
             if changed & {"name", "billing_street", "billing_city", "billing_state", "billing_zip", "care_type", "status"}:
                 p.priority, p.impact = 3, "Outdated name or address makes the account hard to find and to match next time."
             else:
-                p.priority, p.impact = 4, "Outdated phone number on a correctly linked account."
+                p.priority, p.impact = 4, "Phone number confirmed by a second source on a correctly linked account."
 
 
 def _why_not(s: dict) -> str:

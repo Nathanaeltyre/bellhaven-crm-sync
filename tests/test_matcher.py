@@ -102,3 +102,23 @@ def test_wrong_owner_comes_first(result):
     _, props, _ = result
     first = sorted(props, key=lambda p: p.priority)[0]
     assert first.priority == 1 and first.kind in ("chow", "sold", "reparent", "create")
+
+
+def test_website_alone_never_overwrites_a_phone(result):
+    by, props, _ = result
+    for p in props:
+        if p.kind in ("update", "reparent"):
+            assert "phone" not in p.evidence["field_changes"], p.title
+    assert "001JQER1RMYKNRLNME" not in by  # Goshen: phone was its only difference
+
+
+def test_phone_changes_when_a_contact_confirms_it():
+    locs = json.loads((FX / "locations.json").read_text())
+    accts = json.loads((FX / "accounts.json").read_text())
+    goshen = next(l for l in locs if l["slug"] == "bellhaven-of-goshen")
+    contacts = [{"contact_id": "c1", "account_id": "001JQER1RMYKNRLNME", "name": "Pat Doe",
+                 "title": "Administrator", "phone": goshen["phone"]}]
+    props, _, _ = build_proposals(locs, accts, contacts)
+    p = next(p for p in props if p.target == "001JQER1RMYKNRLNME")
+    assert p.evidence["field_changes"]["phone"]["to"] == goshen["phone"]
+    assert "Pat Doe" in p.evidence["phone_basis"]

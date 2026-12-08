@@ -161,7 +161,7 @@ table.plain{width:100%;border-collapse:collapse;font-size:13.5px}.plain td,.plai
 <article class="card {{'decided' if r.status not in ('pending','failed')}}" id="{{r.key}}">
  <div class="chead"><span class="pill {{'p1' if r.priority==1}}">Priority {{r.priority}}</span><span class="pill {{'money' if r.kind in ('chow','sold') else ''}}">{{KIND_LABEL.get(r.kind,r.kind)}}</span>
   <h3>{{title(r)}}</h3>
-  {% if r.status in ('pending','failed') %}<span class="rec">Recommended: Approve <small>· {{r.confidence}} confidence</small></span>
+  {% if r.status in ('pending','failed') %}<span class="rec">Recommended: Approve <small>· {{ basis(r) }}</small></span>
   {% else %}<span class="pill {{'ok' if r.status=='approved' else 'bad'}}">{{r.status|capitalize}}</span>{% endif %}</div>
  <div class="cbody">
   <div class="decide">

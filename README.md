@@ -39,7 +39,8 @@ The same rules ruled out the decoys. The CRM's "Amberly Manor" is a Juniper Poin
 
 | Finding | Outcome | Examples |
 |---|---|---|
-| On site, right parent, stale fields | Update name / address / phone / care type | Sunny Acres → Bellhaven Willow Creek; Portsmouth zip 45626 → 45662; Ashtabula PO box → street |
+| On site, right parent, stale fields | Update name / address / care type | Sunny Acres → Bellhaven Willow Creek; Portsmouth zip 45626 → 45662; Ashtabula PO box → street |
+| Phone differs from the website | Changed only with a second source (blank CRM phone, or a contact on the account has the website's number); otherwise listed under *Phone to verify* | 15 differences, none confirmed, so none changed |
 | On site, wrong parent, **no** revenue+AR lock | Re-parent in place (+ any field updates) | Lima (Harborview, $47K rev, $0 AR), Findlay (no parent), Zanesville, Kettering |
 | On site, wrong parent, revenue **and** AR > 0 | **CHOW**: old account untouched except `chow_current_account`; new account under Bellhaven | Marietta ($3,800 AR), Tiffin ($12,400 AR) |
 | On site, no CRM account | Create under Bellhaven | Amberly Manor, Union Square, Batavia, Carlisle |
@@ -51,7 +52,8 @@ Judgment calls worth defending in the walkthrough:
 - **Sandusky** follows the SOP's intent rather than its literal steps. The SOP says to create the account under the correct parent, but Millstone already has one at that address, so creating another would manufacture a duplicate. The old account is preserved and points at the existing one.
 - **Facilities no longer listed lose the Bellhaven link,** because a wrong parent is worse than no parent: reps would send contracts to Bellhaven's corporate office for a facility Bellhaven doesn't run. A note records who the former parent was.
 - **The CHOW old account gets no note.** "Leave it exactly as it is" means only `chow_current_account` changes. The audit note goes on the new account instead.
-- **Formatting-only differences are skipped, not proposed.** "1125 Logan Boulevard" and "Logan Blvd" are the same address, and rewriting one into the other wastes a reviewer's time. All 18 skips are listed in the app with their reasons.
+- **Phone numbers need two sources.** A facility's website usually lists a main or marketing line; a rep may have saved a direct line. The website alone can't say which is right, so a phone changes only when the CRM has none or one of the account's own contacts has the website's number. My first version did overwrite phones from the website. I caught it in review, changed the rule, put the 14 original numbers back, and logged each one as a correction in the decision log.
+- **Formatting-only differences are skipped, not proposed.** "1125 Logan Boulevard" and "Logan Blvd" are the same address, and rewriting one into the other wastes a reviewer's time. Every skip is listed in the app with its reason.
 
 ## How it's run
 

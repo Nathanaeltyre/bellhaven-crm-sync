@@ -30,11 +30,12 @@ app = Flask(__name__)
 CRM_BROWSER = f"{SITE_BASE}/crm/{API_TOKEN}/accounts"
 
 KIND_LABEL = {"chow": "Change of ownership", "sold": "Sold to another company", "reparent": "Move to Bellhaven",
-              "duplicate": "Duplicate", "create": "New account", "orphan": "No longer listed", "update": "Update details"}
+              "duplicate": "Duplicate", "create": "New account", "orphan": "No longer listed", "update": "Update details",
+              "correction": "Correction"}
 TIER = {1: ("Priority 1", "Wrong or missing owner", "Sales routing and billing both depend on these links."),
         2: ("Priority 2", "Duplicates and departures", "Extra copies, and accounts Bellhaven no longer lists."),
         3: ("Priority 3", "Outdated names and addresses", "Harder to find, and harder to match on the next run."),
-        4: ("Priority 4", "Outdated phone numbers", "On accounts that are otherwise correct.")}
+        4: ("Priority 4", "Phone numbers", "Only when a second source confirms the new number.")}
 FIELD_LABEL = {"billing_street": "Street", "billing_city": "City", "billing_state": "State", "billing_zip": "Zip",
                "care_type": "Care type", "parent_id": "Parent", "name": "Name", "phone": "Phone", "status": "Status",
                "note": "Note", "chow_current_account": "CHOW → current", "duplicate_of_account": "Duplicate of",
@@ -69,7 +70,7 @@ def ctx(**kw):
     sig = signals.compute(accts, locs, rows(), last)
     names = {a["account_id"]: a["name"] for a in accts}
     return dict(last=last, counts=counts, signals=sig, names=names, explain=present.explain,
-                compare=present.compare, steps=present.steps, short_parent=present.short_parent, title=present.title, outcome=present.outcome, KIND_LABEL=KIND_LABEL, TIER=TIER, FIELD_LABEL=FIELD_LABEL,
+                compare=present.compare, steps=present.steps, short_parent=present.short_parent, title=present.title, outcome=present.outcome, basis=present.basis, KIND_LABEL=KIND_LABEL, TIER=TIER, FIELD_LABEL=FIELD_LABEL,
                 crm=CRM_BROWSER, msg=request.args.get("msg"), err=request.args.get("err"), **kw)
 
 

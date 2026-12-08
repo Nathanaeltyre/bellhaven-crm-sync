@@ -99,7 +99,9 @@ def explain(r: dict) -> dict:
         fc = e.get("field_changes", {})
         problems = [(_flabel(f), f"{c['from'] or 'blank'} → {c['to']}") for f, c in fc.items()]
         fix = "Match the CRM to Bellhaven's published details."
-        rule = "Bellhaven's website is the source of truth for names, addresses and phone numbers."
+        if e.get("phone_basis"):
+            checks.append(e["phone_basis"])
+        rule = "Names and addresses follow Bellhaven's website. Phone numbers change only when a second source agrees."
         risk = "Reps work from outdated details, and the next run has a harder time matching."
     return {"problems": problems, "fix": fix, "checks": checks, "rule": rule, "risk": risk}
 
@@ -220,6 +222,8 @@ def title(r: dict) -> str:
     if k == "orphan":
         return f"{a.get('name')}, {a.get('address', '').split(', ')[-2]}"
     fc = e.get("field_changes", {})
+    if k == "correction":
+        return f"{a.get('name')}: phone restored to the CRM's original number"
     return f"{a.get('name')}: update " + ", ".join(_flabel(f).lower() for f in fc)
 
 
@@ -227,3 +231,20 @@ def outcome(o: str) -> str:
     return {"CHOW": "Change of ownership", "re-parent in place": "Move the account as-is",
             "CHOW to the existing account": "Link to the new owner's account",
             "mark as duplicate": "Mark as a duplicate"}.get(o, o)
+
+
+def basis(r: dict) -> str:
+    """What the confidence is actually about: how sure we are these records are the same facility."""
+    e, k = r["evidence"], r["kind"]
+    sig = e.get("match_signals", [])
+    if k == "create":
+        return "no CRM account at this address"
+    if k in ("orphan", "sold") or (k == "duplicate" and e.get("current_owner_evidence")):
+        return "website check found every listed facility"
+    has_addr = any("street address" in s for s in sig)
+    has_phone = "phone matches" in sig
+    if has_addr and has_phone:
+        return "same facility: address + phone match"
+    if has_addr:
+        return "same facility: address match"
+    return "same facility: phone + name match, check address"
