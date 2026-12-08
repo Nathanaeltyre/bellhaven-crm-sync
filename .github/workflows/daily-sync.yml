@@ -1,0 +1,42 @@
+# Daily Bellhaven -> CRM sync. Proposes only; nothing reaches the CRM without a reviewer's approval.
+# State (decisions, run history, drop log) lives in data/state.db and is committed back, so every run
+# knows what was already approved or rejected and never re-queues it.
+name: daily-bellhaven-sync
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 11:17 UTC = 3:17 AM PT; queue is ready before the reviewer's morning sweep
+  workflow_dispatch: {}
+
+concurrency:
+  group: bellhaven-sync     # two runs can never interleave writes to state.db
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Tests (matching rules, billing SOP, idempotency)
+        run: python -m pytest -q
+      - name: Queue proposals
+        env:
+          CRM_API_TOKEN: ${{ secrets.CRM_API_TOKEN }}
+        run: python -m pipeline.run | tee run.json
+      - name: Fail loudly if the website didn't fully arrive
+        run: python -c "import json,sys; s=json.load(open('run.json')); sys.exit(0 if s['data_complete'] else 'Scrape came back short of the site count; removals were withheld.')"
+      - name: Commit state
+        if: always()
+        run: |
+          git config user.name "bellhaven-sync"
+          git config user.email "bellhaven-sync@users.noreply.github.com"
+          git add data/state.db data/locations.json
+          git diff --cached --quiet || git commit -m "sync: daily run $(date -u +%F)"
+          git push
