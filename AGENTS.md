@@ -28,16 +28,19 @@ A daily run scrapes Bellhaven Senior Living's website, matches its facilities to
 - Never approve, reject or undo a proposal, and never call the app's `/decide`, `/undo` or `/run` routes. Those are the owner's clicks.
 - Never send a POST or PATCH to the CRM API. Reading (GET) is fine.
 - Never run `python -m pipeline.run` without `--dry-run`. Never edit or delete `data/state.db`.
-- Don't commit or push unless asked.
+- Never commit `data/` or push straight to `main`. A pull request is the way in.
 - Don't rename proposal kinds or change how proposal keys are built (`Proposal.finalize`). Keys are what keep decided items from coming back.
 
 ## How to make a change
 
 1. Say in one sentence what you will change and in which file, then do it. Smallest change that works.
 2. If a rule changed, add or update a test in `tests/test_matcher.py`.
-3. Run `python -m pytest -q`. All tests must pass.
-4. Run `python -m pipeline.run --dry-run` and report what it now proposes. It needs `CRM_API_TOKEN` in the environment and changes nothing.
-5. Tell the owner to restart the app (Ctrl+C, then `python -m app.review`) and what they will see.
+3. Run `python -m pytest -q` (install `requirements.txt` first if needed). All tests must pass. They run offline.
+4. If you can reach the internet and `CRM_API_TOKEN` is set, run `python -m pipeline.run --dry-run` and report what it now proposes. In a cloud workspace the website is usually blocked: skip this step and say so. Don't treat it as a failure.
+5. Hand it back:
+   - **Cloud workspace (ChatGPT Codex app):** commit to a new branch and open a pull request against `main`. Leave `data/` out of the commit. The owner merges it and pulls to their Mac.
+   - **On the owner's machine:** leave the files changed and uncommitted.
+6. End with three lines: what changed, the test result, and what the owner will see in the app after restarting it and clicking Run pipeline.
 
 ## Conventions
 
